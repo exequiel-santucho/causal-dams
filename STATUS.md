@@ -6,7 +6,7 @@ Repo unificado: análisis con datos reales, guía PDF y la serie completa de mó
 
 ## Próximo paso
 
-El owner revisa el PDF y el README unificado, completa `[NOMBRE]` y `[AFILIACIÓN]` en el borrador de consulta de licencia (fuera del repo) y decide si lo envía.
+El owner aprueba la serie completa (8 módulos y sus textos, fuera del repo), revisa el PDF y el README unificado, completa `[NOMBRE]` y `[AFILIACIÓN]` en el borrador de consulta de licencia (fuera del repo) y decide si lo envía.
 
 ## Camino a producción
 
@@ -24,6 +24,7 @@ El owner revisa el PDF y el README unificado, completa `[NOMBRE]` y `[AFILIACIÓ
 
 ## Bitácora
 
+- 2026-11-27: historial de git reemplazado por un único commit limpio (sin textos de difusión ni rutas locales en el historial); respaldo del historial anterior en un bundle local fuera del repo. Textos de los 8 posts (EN/ES) y notas de estudio terminados fuera del repo.
 - 2026-11-27: módulo 08 de la serie (`series/08-takeaways`): las siete conclusiones con enlace a cada módulo, checklist para aplicarlo a un instrumento propio y límites de toda la serie; `causal_workflow.py` corre el flujo completo en la presa de juguete (pregunta, DAG como lista de aristas con chequeo de puerta trasera, HST, AME con bootstrap por años, refutaciones, informe). Instantáneo 0,41 (IC 0,38–0,43; verdad 0,40) con ajuste {nivel 30 d, estación}; sostenido 0,81 (IC 0,79–0,84; verdad 0,80) con ajuste {estación}; con todos los sensores −0,24. Control negativo pasa, placebos 11/11 y 10/11, mitades solapadas. Figura del flujo, notebook ejecutado, test y README raíz como serie terminada.
 - 2026-11-27: módulo 07 de la serie (`series/07-causal-discovery-and-its-limits`): PCMCI+ (tigramite, ParCorr, lags 0–3, alfa 0,01) sobre una presa simulada semanal (T, h, piezómetro, péndulo), 20 semillas por escenario. Limpio: precisión 0,97 y recall 1,00; confusor oculto (temperatura interna): precisión 0,54; estacionalidad sin quitar: 0,72; registro corto (78 semanas): recall 0,85; regla de operación rígida: recall 0,56 (`h → d` aparece en 20 %). Fallback en numpy si falta tigramite. README con lo que dio PCMCI+ real en CB2 y CB3 leído de `results/results.json` (grafos inconsistentes: se presenta como advertencia). Notebook ejecutado, script, figuras y test.
 - 2026-11-27: módulo 06 de la serie (`series/06-try-to-break-your-result`): refutaciones sobre la presa simulada (efecto verdadero 0,80) con y sin un confusor oculto lento (anomalía de temperatura interna). Mundo limpio: AME 0,82 (IC 0,78–0,87), control negativo con h(t+60 d) −0,01 (IC −0,05–0,04), 10 de 11 placebos contienen 0 (el modelo sin estación: 0 de 11), mitades solapadas, cobertura 89 % en 300 réplicas. Con confusor: sesgo +7 %, IC igual de angostos, cobertura 52 %; el control negativo suena solo en 24 % de las réplicas y en el registro de muestra todas las refutaciones pasan con la estimación errada. README con las refutaciones reales de CB2/CB3 y los escenarios A/B/C leídos de `results/` (3 de 24 placebos fallan). Notebook ejecutado, script, dashboard y test.
