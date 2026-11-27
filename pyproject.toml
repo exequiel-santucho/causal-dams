@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "causal-dams"
+version = "0.1.0"
+description = "Causal inference on dam monitoring data: what HST coefficients do and do not tell you."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "joblib==1.6.0",
+    "matplotlib==3.11.2",
+    "numpy==2.5.5",
+    "pandas==3.1.1",
+    "python-calamine==0.9.1",
+    "scipy==1.18.1",
+    "statsmodels==0.15.0",
+    "tigramite==5.2.10.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "ipykernel==7.4.0",
+    "nbclient==0.11.0",
+    "nbconvert==7.17.2",
+    "nbformat==5.11.1",
+    "pymupdf==2.1",
+    "pytest==9.2.0",
+]
+series = [
+    "jupyter==1.1.1",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["data: requiere los datos descargados en data/raw"]

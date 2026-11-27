@@ -1,0 +1,291 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{fontspec}
+\usepackage[spanish,es-noshorthands,es-tabla]{babel}
+\usepackage[a4paper,margin=2.3cm,top=2.2cm,bottom=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx,booktabs,array,enumitem,microtype}
+\usepackage{titlesec}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[hidelinks]{hyperref}
+\input{numeros.tex}
+
+\definecolor{azul}{HTML}{1C5CAB}
+\definecolor{naranja}{HTML}{C8501F}
+\definecolor{tinta}{HTML}{52514E}
+\definecolor{fondo}{HTML}{F3F6FB}
+\definecolor{fondoN}{HTML}{FDF3EE}
+\graphicspath{{../results/figures/}}
+\titleformat{\section}{\Large\bfseries\color{azul}}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{}{0em}{}
+\titlespacing*{\section}{0pt}{1.1em}{0.4em}
+\titlespacing*{\subsection}{0pt}{0.7em}{0.2em}
+\setlength{\parskip}{0.42em}\setlength{\parindent}{0pt}
+\setlist{nosep,leftmargin=1.3em,topsep=0.2em}
+\newsavebox{\cajabox}
+\newcommand{\cajaabre}[2]{\begin{lrbox}{\cajabox}\begin{minipage}{\dimexpr\linewidth-21pt}\setlength{\parskip}{0.3em}\small\textcolor{#1}{\textbf{#2}}\ \textbf{·}\ }
+\newcommand{\cajacierra}[2]{\end{minipage}\end{lrbox}\par\vspace{0.35em}\noindent\begin{tikzpicture}\node[fill=#1,inner xsep=9pt,inner ysep=5pt,anchor=north west] (b) {\usebox{\cajabox}};\draw[#2,line width=2.5pt] (b.north west)--(b.south west);\end{tikzpicture}\par\vspace{0.35em}}
+\newenvironment{idea}[1][Idea clave]{\cajaabre{azul}{#1}}{\cajacierra{fondo}{azul}}
+\newenvironment{cuidado}[1][Cuidado]{\cajaabre{naranja}{#1}}{\cajacierra{fondoN}{naranja}}
+\tikzset{v/.style={draw=tinta,rounded corners=3pt,minimum height=6.2mm,inner sep=3pt,font=\small,fill=white},
+ u/.style={v,dashed,draw=naranja},t/.style={v,draw=azul,very thick},
+ e/.style={-{Stealth[length=2.2mm]},thick,color=tinta},ue/.style={e,dashed,color=naranja},te/.style={e,color=azul,very thick}}
+\newcommand{\doop}{\mathrm{do}}
+\newcommand{\figura}[3][\linewidth]{\begin{figure}[htbp]\centering\includegraphics[width=#1]{#2}\caption{#3}\end{figure}}
+\setlength{\textfloatsep}{8pt plus 2pt}\setlength{\floatsep}{6pt}\setlength{\intextsep}{6pt}
+\usepackage[font=small,labelfont=bf]{caption}
+
+\title{\vspace{-1.2em}\textbf{\color{azul}Inferencia causal en presas}\\[0.2em]\large Qué dice, y qué no dice, un coeficiente de tu HST}
+\author{Material didáctico del proyecto \texttt{causal-dams}}
+\date{Noviembre de 2026}
+
+\begin{document}
+\maketitle
+\vspace{-1.6em}
+\begin{idea}[Para quién y para qué]
+Para quien ya ajusta modelos HST y analiza auscultación, pero recién empieza con inferencia causal. Partimos de una pregunta de ingeniería: \emph{si el embalse sube un metro, ¿cuánto se mueve el péndulo?} La usamos para construir, paso a paso, las herramientas que permiten responderla y, sobre todo, saber cuándo no se puede. Todas las cifras salen de una ejecución del repositorio. Los resultados usan la redistribución CSV de Canari del caso ICOLD 2022 Tema A \cite{malm2021,canari}, ya cotejada con el libro diario \texttt{ThemeA\_data\_fmt03.xlsx}.
+\end{idea}
+
+\section{Correlación no es causa, y predecir no es explicar}
+Un HST con $R^2$ de \cbiiRsq{} en el péndulo CB2 predice muy bien. Es tentador leerlo como una explicación física: «este término es el efecto del agua, este otro el de la temperatura». Pero predecir y explicar responden preguntas distintas:
+\begin{itemize}
+\item \textbf{Predicción (ver):} dado que \emph{observo} un nivel $h$ en esta fecha, ¿qué lectura espero? Formalmente, $E[Y\mid H=h]$.
+\item \textbf{Causa (hacer):} si yo \emph{cambiara} el nivel, ¿qué lectura obtendría? Formalmente, $E[Y\mid \doop(H=h)]$.
+\end{itemize}
+En una presa, nivel y temperatura comparten el calendario: la operación del embalse y el clima siguen el ciclo anual. Por eso un modelo puede repartir la señal entre ambos de muchas formas que predicen casi igual. Si la pregunta es \emph{predecir para detectar anomalías}, esa ambigüedad importa poco. Si la pregunta es \emph{cuánto mueve el agua a la presa}, es central.
+
+\section{Intervención y el operador do()}
+Pearl \cite{pearl2009} formaliza la diferencia con el operador $\doop(\cdot)$. Observar $H=h$ selecciona los días en que el nivel \emph{resultó} ser $h$, con todo lo que esos días traen consigo (estación, clima, operación). En cambio, $\doop(H=h)$ imagina que fijamos el nivel desde afuera, cortando lo que normalmente lo determina.
+
+En este material, el efecto que buscamos (el \textbf{estimando}) es el \emph{efecto medio de +1 m}:
+\begin{equation*}
+\text{AME}=\frac{1}{n}\sum_{i=1}^{n}\frac{\partial}{\partial h}\,E\big[Y\mid \doop(H=h),\,X_i\big]\Big|_{h=h_i},
+\end{equation*}
+es decir, la pendiente local promediada sobre las condiciones realmente observadas. Antes de estimar nada conviene decir \emph{qué intervención} se imagina. No es lo mismo subir un metro hoy, dejando igual la historia reciente, que sostener un metro más durante meses. La sección~\ref{sec:refutaciones} muestra que esa distinción cambia el número.
+
+\begin{idea}
+No podemos intervenir el embalse para un experimento. La inferencia causal observacional intenta responder la pregunta del $\doop$ con datos pasivos, \emph{a cambio de supuestos explícitos}. Sin supuestos no hay conclusión causal.
+\end{idea}
+
+\section{DAG: confusor, mediador y colisionador}
+Un \textbf{grafo acíclico dirigido} (DAG) dibuja nuestras hipótesis: una flecha $A\to B$ dice «$A$ puede influir directamente en $B$». La \emph{ausencia} de flecha es la afirmación más fuerte. Tres estructuras explican casi todo \cite{pearl2016,cinelli2024}:
+
+\begin{center}
+\begin{tikzpicture}[node distance=7mm and 8mm]
+\node[v] (s) {Estación};
+\node[t,below left=7mm and 1mm of s] (h) {Nivel};
+\node[v,below right=7mm and 1mm of s] (y) {Péndulo};
+\draw[e] (s)--(h); \draw[e] (s)--(y); \draw[te] (h)--(y);
+\node[font=\small\bfseries,above=1mm of s] {Confusor: ajustar};
+\begin{scope}[xshift=5.4cm]
+\node[v] (m) {T. interna};
+\node[t,below left=7mm and 1mm of m] (h2) {Nivel};
+\node[v,below right=7mm and 1mm of m] (y2) {Péndulo};
+\draw[te] (h2)--(m); \draw[te] (m)--(y2); \draw[te] (h2)--(y2);
+\node[font=\small\bfseries,above=1mm of m] {Mediador: no ajustar};
+\end{scope}
+\begin{scope}[xshift=10.9cm,yshift=-1.32cm]
+\node[v] (c) {Apertura de junta};
+\node[t,above left=7mm and -3mm of c] (h3) {Nivel};
+\node[v,above right=7mm and -3mm of c] (t3) {Temperatura};
+\draw[e] (h3)--(c); \draw[e] (t3)--(c);
+\node[font=\small\bfseries,above=13.5mm of c] {Colisionador: no ajustar};
+\end{scope}
+\end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+\item \textbf{Confusor}, causa común de tratamiento y resultado. La estación mueve el nivel y también la deformación térmica. Si no se ajusta, parte del efecto térmico se atribuye al agua.
+\item \textbf{Mediador}, eslabón del camino causal. Si el agua calienta o enfría el hormigón, ese camino es parte del efecto total del nivel. Ajustar por él deja solo el efecto directo: otra pregunta, no una mejor respuesta.
+\item \textbf{Colisionador}, efecto común de dos causas. Nivel y temperatura pueden ser independientes dada la fecha y, aun así, quedar asociados si condicionamos en la apertura de una junta que depende de ambos. Ajustar por él \emph{crea} sesgo.
+\end{itemize}
+De ahí la regla práctica: \textbf{más covariables no es más rigor}. Cada variable se incluye o se excluye por su papel en el DAG, no por cuánto sube el $R^2$.
+
+\section{Supuestos: el DAG de este análisis}
+\begin{center}
+\begin{tikzpicture}[node distance=9mm and 15mm]
+\node[t] (h) {Nivel $h$};
+\node[v,right=42mm of h] (y) {Péndulo $y$};
+\node[v,above=11mm of h] (s) {Estación $S$};
+\node[v,right=14mm of s] (ta) {T. aire};
+\node[u,right=14mm of ta] (tc) {T. interna (no medida)};
+\node[v,below=9mm of h,xshift=33mm] (t) {Tiempo / envejecimiento};
+\node[u,right=12mm of y] (u) {$U$: clima u operación};
+\draw[e] (s)--(h); \draw[e] (s)--(ta); \draw[e] (ta)--(tc); \draw[e] (tc)--(y);
+\draw[te] (h)--(y); \draw[te] (h)--(tc);
+\draw[e] (t)--(y); \draw[e,densely dotted] (t)--(h);
+\draw[ue] (u)--(y); \draw[ue] (u.south) .. controls +(0,-2.5) and +(-1.5,-2.9) .. (h.west);
+\end{tikzpicture}
+\end{center}
+Línea azul: efecto total buscado. Línea punteada naranja: lo que \emph{no} medimos. Según este DAG, ajustar por estación y tiempo bloquea los caminos no causales medidos, sin tocar el mediador térmico. Para leer el AME como causal necesitamos, además \cite{hernan2020}:
+\begin{enumerate}
+\item \textbf{Intercambiabilidad:} no quedan causas comunes sin ajustar. Es el supuesto más débil aquí: la temperatura interna del hormigón no está en el CSV, y anomalías anuales de clima u operación ($U$) podrían mover nivel y péndulo a la vez.
+\item \textbf{Positividad:} en cada época del año hubo variedad de niveles. Fuera del rango observado, el polinomio extrapola.
+\item \textbf{Consistencia:} «subir un metro» es una intervención bien definida. Debemos decir durante cuánto tiempo.
+\item \textbf{Forma funcional:} polinomio de grado 4, dos armónicos y $t+\log t$ aproximan bien la relación.
+\item \textbf{Medición:} la temperatura del aire es un \emph{proxy} de la térmica real. La redistribución CSV tampoco trae piezómetros, aunque el benchmark original sí los describe \cite{malm2021}: la subpresión queda dentro del efecto del nivel, sin poder separarse.
+\end{enumerate}
+
+\section{El HST leído causalmente}
+El modelo clásico \cite{leger2007,salazar2017} descompone el desplazamiento en
+\begin{equation*}
+y=\underbrace{a_0+a_1z+a_2z^2+a_3z^3+a_4z^4}_{\text{H: hidrostático}}+\underbrace{b_1\cos s+b_2\sin s+b_3\cos 2s+b_4\sin 2s}_{\text{S: estacional}}+\underbrace{c_1t+c_2\log t}_{\text{T: tiempo}}+\varepsilon .
+\end{equation*}
+Mirado con el DAG, \textbf{el HST es una estrategia de ajuste}: los armónicos y el tiempo actúan como variables de control para estimar el efecto del nivel. Es una lectura razonable, con dos advertencias:
+\begin{itemize}
+\item \textbf{S no es «el efecto de la temperatura».} Es todo lo que se repite con el calendario, incluida la parte estacional de la operación. Para mejorar la térmica en el modelo se han propuesto otras variables \cite{tatin2015}.
+\item \textbf{Cada coeficiente responde a una pregunta distinta.} Leer todos los coeficientes de una misma regresión como efectos causales es la llamada \emph{falacia de la Tabla 2} \cite{westreich2013}.
+\end{itemize}
+
+\section{Sensibilidad no es efecto causal}
+Aquí está el gancho. El coeficiente $a_1$ \emph{parece} la sensibilidad al nivel, pero $z,z^2,z^3,z^4$ son casi la misma variable. En los datos, el factor de inflación de varianza máximo del polinomio llega a \cbiiVif{} en CB2 y \cbiiiVif{} en CB3. Con esa colinealidad, los cuatro coeficientes individuales son inestables: sus IC95 por bootstrap cruzan 0 en ambos péndulos. Y, sin embargo, la \emph{curva} que forman está bien determinada.
+
+\figura{coeficientes_vs_ame}{Los coeficientes individuales del polinomio son inestables. Su combinación, el efecto medio de +1 m, no lo es. Bootstrap por año calendario.}
+
+Además, $a_1$ depende de cómo se normalice $h$: cambiar el origen cambia el coeficiente sin cambiar el modelo. El AME no tiene ese problema, porque se define en unidades físicas (mm por m). Incluso así, un AME bien calculado solo es \emph{sensibilidad del modelo} hasta que se defiendan los supuestos de la sección anterior.
+
+\begin{idea}
+\textbf{Sensibilidad:} cuánto cambia la predicción del modelo si muevo una entrada. \textbf{Efecto causal:} cuánto cambiaría la presa si moviera esa entrada. Coinciden solo si el modelo incluye el conjunto de ajuste correcto y los supuestos se cumplen.
+\end{idea}
+
+La pendiente tampoco es constante: el «efecto de un metro» depende del nivel de partida (figura~\ref{fig:pendiente}). El AME es un promedio útil, pero oculta esa variación.
+
+\begin{figure}[htbp]\centering\includegraphics[width=\linewidth]{pendiente_local}
+\caption{Pendiente local del HST entre los percentiles 5 y 95 del nivel, con banda bootstrap al 95 \%. La línea de trazos es el AME.}\label{fig:pendiente}\end{figure}
+
+\section{Caso ICOLD 2022 Tema A}
+\textbf{Datos.} Presa bóveda del benchmark ICOLD \cite{malm2021}, en la versión CSV de Canari \cite{canari}: \cbiiN{} lecturas de CB2 y \cbiiiN{} de CB3 entre 2000 y 2012. Ese CSV coincide con \texttt{ThemeA\_data\_fmt03.xlsx}. La fuente oficial no declara licencia para esas mediciones, así que el repositorio las descarga, verifica su hash y no las redistribuye. Por eso las figuras muestran estimaciones y no la serie cruda. La carga de datos y el HST se inspiran en \texttt{loadaware-ae} \cite{loadaware}.
+
+\figura{ajustes_forest}{Efecto medio de +1 m según el conjunto de ajuste. En gris, las versiones sin control térmico o estacional.}
+
+\begin{table}[htbp]\centering\small
+\caption{Efecto medio estimado y sus intervalos de confianza al 95 \% (bootstrap por año).}
+\begin{tabular}{@{}l>{\raggedleft\arraybackslash}p{4.2cm}>{\raggedleft\arraybackslash}p{4.2cm}@{}}
+\toprule
+& \textbf{CB2} & \textbf{CB3}\\\midrule
+Sin ajustar (mm/m) & \cbiiNaive & \cbiiiNaive\\
+HST (mm/m) & \cbiiHst{} (\cbiiHstLow{} a \cbiiHstHigh) & \cbiiiHst{} (\cbiiiHstLow{} a \cbiiiHstHigh)\\
+Otros ajustes térmicos (mm/m) & \cbiiThermalMin{} a \cbiiThermalMax & \cbiiiThermalMin{} a \cbiiiThermalMax\\
++1 °C a igual fecha, nivel y tiempo (mm) & \cbiiTemp{} (\cbiiTempLow{} a \cbiiTempHigh) & \cbiiiTemp{} (\cbiiiTempLow{} a \cbiiiTempHigh)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Lectura.} En CB2, sin ajustar la estimación es bastante menor, lo que es consistente con la estación actuando como confusor. En CB3 casi no cambia. Dentro de los ajustes térmicos probados, el resultado es estable. Esto da confianza en que \emph{la elección entre esos ajustes} importa poco, pero no descarta un confusor que ninguno contenga.
+
+El efecto de la temperatura se interpreta «a igual fecha, nivel y tiempo»: compara un día más cálido o más frío de lo normal para esa época. Usa la media de aire de 30 días, que es un proxy de la temperatura del hormigón, y al fijar $h$ excluye cualquier camino de la temperatura que pase por el nivel.
+
+\section{Refutaciones: intentar romper el resultado}\label{sec:refutaciones}
+Una refutación no prueba que el efecto sea causal. Busca situaciones donde, \emph{si el análisis estuviera mal}, debería verse algo raro \cite{sharma2020,lipsitch2010}.
+
+\begin{table}[htbp]\centering\small
+\caption{Refutaciones. El control negativo viene del piloto. Placebo, causa aleatoria, períodos e historia se fijaron antes de ejecutarlos. El efecto sostenido se agregó después.}
+\begin{tabular}{@{}p{5.6cm}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{4.4cm}@{}}
+\toprule
+\textbf{Prueba} & \textbf{CB2} & \textbf{CB3}\\\midrule
+Control negativo: nivel futuro $h(t+60\,\text{d})$ & \cbiiControl{} (\cbiiControlLow{} a \cbiiControlHigh) & \cbiiiControl{} (\cbiiiControlLow{} a \cbiiiControlHigh)\\
+Placebo: IC95 que contienen 0 & \cbiiPlaceboOk{} de \cbiiPlaceboTotal & \cbiiiPlaceboOk{} de \cbiiiPlaceboTotal\\
+Mayor placebo en valor absoluto & \cbiiPlaceboMax{} (real: \cbiiHst) & \cbiiiPlaceboMax{} (real: \cbiiiHst)\\
+Causa aleatoria: cambio del AME & \cbiiNoise{} \% & \cbiiiNoise{} \%\\
+Período 2000--2006 & \cbiiEarly{} (\cbiiEarlyLow{} a \cbiiEarlyHigh) & \cbiiiEarly{} (\cbiiiEarlyLow{} a \cbiiiEarlyHigh)\\
+Período 2007--2012 & \cbiiLate{} (\cbiiLateLow{} a \cbiiLateHigh) & \cbiiiLate{} (\cbiiiLateLow{} a \cbiiiLateHigh)\\
+Nivel actual, con historia de 30 d fija & \cbiiHist{} (cae \cbiiHistChange{} \%) & \cbiiiHist{} (cae \cbiiiHistChange{} \%)\\
+Aumento sostenido (posterior) & \cbiiSustained{} (\cbiiSustainedLow{} a \cbiiSustainedHigh) & \cbiiiSustained{} (\cbiiiSustainedLow{} a \cbiiiSustainedHigh)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\figura{placebo}{Si reemplazamos el nivel por el de otro año en la misma fecha, el efecto debería desaparecer. Se acerca a 0, pero con bastante dispersión.}
+
+\textbf{Qué aprendimos, incluidas las partes incómodas:}
+\begin{itemize}
+\item El \textbf{nivel futuro} no «predice» el pasado: su coeficiente es compatible con 0, como debe ser.
+\item \textbf{Los placebos no salen limpios.} \placeboFail{} de \placeboAll{} intervalos excluyen el 0. Por azar se esperaría alrededor de uno, aunque estos placebos no son independientes entre sí. Su dispersión es grande: el efecto real supera a todos, pero la incertidumbre por estructura interanual es considerable.
+\item \textbf{La definición de la intervención importa.} Con la historia de 30 días fija, el efecto instantáneo cae cerca de un cuarto en CB2 y más en CB3. Si en cambio se sostiene el aumento, el efecto vuelve a un valor próximo al del HST. El AME del HST se parece más a «un metro sostenido» que a «un metro hoy».
+\end{itemize}
+
+\section{Validación con efecto conocido}
+\textbf{Hellgren: no permite esta validación.} Se revisó la simulación de Hellgren et al. \cite{hellgren2021,hellgren2025}: \hellN{} muestras cada \hellStep{} días y \hellRuns{} corridas de desplazamiento. No tiene nivel de embalse, y todas las corridas comparten una única realización de las temperaturas. Por eso no existe un «qué hubiera pasado con otro nivel o temperatura» contra el cual comparar. Sí trae contrafactuales de \emph{daño} (\hellDamage{} escenarios frente a la corrida sana), pero ese es otro estimando, y no lo forzamos.
+
+\textbf{Simulación propia (datos sintéticos, no representan ninguna presa).} Como conocemos las ecuaciones, podemos aplicar $\doop(h+\delta)$ y calcular la verdad. Probamos tres mundos, con \simReplicas{} réplicas cada uno.
+
+\figura{simulacion}{Simulación propia. Puntos: media de cada estimador. Línea naranja: efecto verdadero.}
+
+\begin{table}[htbp]\centering\small
+\caption{Simulación: media estimada en mm/m, con el sesgo relativo entre paréntesis. Cobertura del IC95 en \simCoverage{} réplicas con \simBoot{} remuestreos.}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+& \textbf{A. Confusión} & \textbf{B. Mediador} & \textbf{C. Confusor no medido}\\\midrule
+Verdad total & \simATruth & \simBTruth & \simCTruth\\
+Ingenuo & \simANaive{} (\simANaiveBias{} \%) & \simBNaive{} (\simBNaiveBias{} \%) & \simCNaive{} (\simCNaiveBias{} \%)\\
+Primer coeficiente HST & \simAFirst{} (\simAFirstBias{} \%) & \simBFirst{} (\simBFirstBias{} \%) & \simCFirst{} (\simCFirstBias{} \%)\\
+AME HST & \simAHst{} (\simAHstBias{} \%) & \simBHst{} (\simBHstBias{} \%) & \simCHst{} (\simCHstBias{} \%)\\
+AME con T interna & \simAOracle{} (\simAOracleBias{} \%) & \simBOracle{} (\simBOracleBias{} \%) & \simCOracle{} (\simCOracleBias{} \%)\\
+Cobertura AME HST & \simAHstCov{} \% & \simBHstCov{} \% & \simCHstCov{} \%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Tres lecciones. \textbf{(A)} El AME del HST recupera la verdad, mientras que el ingenuo y el primer coeficiente no. \textbf{(B)} Ajustar por el mediador acerca la estimación al efecto \emph{directo} (\simBDirect) y la aleja del total (\simBTruth). \textbf{(C)} Con un confusor no medido, ningún ajuste disponible lo arregla, y el intervalo cubre la verdad mucho menos de lo prometido. Un IC95 solo cuantifica el azar, no el sesgo. Las tres predicciones se escribieron antes de correr la simulación.
+
+\section{Descubrimiento causal y sus límites}
+¿Y si el algoritmo encontrara el DAG por nosotros? PCMCI+ \cite{runge2019,runge2020} busca enlaces con pruebas de independencia condicional en series temporales. Lo aplicamos a anomalías semanales (\cbiiWeeks{} semanas válidas en CB2 y \cbiiiWeeks{} en CB3):
+\begin{itemize}
+\item En \textbf{CB2} encuentra nivel$(t-1)\to$CB2 y una relación contemporánea \emph{sin orientar} entre temperatura y CB2.
+\item En \textbf{CB3} encuentra nivel$(t)\to$CB3 y nivel$(t-1)\to$CB3, sin enlace de temperatura, y además una flecha temperatura$\to$nivel que no aparece en la corrida de CB2.
+\end{itemize}
+Nivel y temperatura son las mismas series en ambos casos, y la física de la presa es una sola, pero los grafos no coinciden. Lo presentamos como \textbf{advertencia}: el método supone, entre otras cosas, que no hay confusores ocultos, y aquí no podemos garantizarlo. Con lecturas irregulares y señales suavizadas, un grafo descubierto es una hipótesis para discutir, nunca el punto de partida de una afirmación causal.
+
+\section{Qué puede y qué no puede afirmarse}
+\begin{table}[htbp]\centering\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{7.9cm}>{\raggedright\arraybackslash}p{7.9cm}@{}}
+\toprule
+\textbf{Puede afirmarse} & \textbf{No puede afirmarse}\\\midrule
+Los coeficientes individuales del polinomio no son interpretables en este caso. & Que el HST esté mal para predecir o detectar anomalías: no fue evaluado aquí.\\
+Bajo el DAG y sus supuestos, +1 m se asocia a unos \cbiiHst{} mm en CB2 y \cbiiiHst{} mm en CB3. & Que esos valores sean el efecto causal demostrado: no se midió la temperatura interna ni se descartó $U$.\\
+El resultado es estable entre los ajustes térmicos probados. & Que valga para otra presa, otros niveles o la serie original sin promediar (fmt01).\\
+El efecto depende de cómo se define la intervención. & Que el efecto sea puramente hidrostático: incluye subpresión y caminos térmicos no separados.\\
+PCMCI+ no dio un grafo consistente entre péndulos en estos datos. & Que el descubrimiento causal no sirva en general.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{cuidado}[Qué se decidió antes y qué después]
+\textbf{Después de ver datos:} toda la especificación del piloto (grado 4, armónicos, ventanas, control negativo, PCMCI+), que debe considerarse exploratoria, y el efecto sostenido, agregado tras ver la refutación de historia. \textbf{Antes de ejecutar:} placebo, causa aleatoria, estabilidad por períodos, historia, criterio para Hellgren y diseño y predicciones de la simulación. El registro está en \texttt{docs/decisiones.md} y su orden puede comprobarse en git. No es un preregistro auditado.
+\end{cuidado}
+
+\textbf{Próximo paso con más valor:} sumar temperatura interna o termómetros embebidos, y piezómetros. Eso atacaría directamente el supuesto más débil.
+
+\section*{Glosario mínimo}
+\begin{description}[leftmargin=0pt,itemsep=1pt,font=\normalfont\bfseries]\small
+\item[Estimando:] la cantidad que queremos conocer, definida antes de elegir el modelo.
+\item[Conjunto de ajuste:] variables que, según el DAG, bloquean los caminos no causales sin bloquear los causales.
+\item[Camino de puerta trasera:] camino entre tratamiento y resultado que entra al tratamiento por una flecha. Es la vía de la confusión.
+\item[AME:] efecto marginal medio, la pendiente local promediada sobre las condiciones observadas.
+\item[Control negativo:] variable que, por conocimiento previo, no puede tener el efecto estudiado. Si «lo tiene», algo anda mal.
+\item[Placebo:] tratamiento falso con la misma estructura que el real. Su efecto debería ser nulo.
+\end{description}
+
+\section*{Bibliografía}
+\begingroup\small\setlength{\itemsep}{0pt}\renewcommand{\section}[2]{}
+\begin{thebibliography}{99}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+\bibitem{canari} Bayes-Works. \emph{Canari} (repositorio con la redistribución CSV de ICOLD 2022). \url{https://github.com/Bayes-Works/canari}.
+\bibitem{cinelli2024} Cinelli, C., Forney, A. y Pearl, J. (2024). A Crash Course in Good and Bad Controls. \emph{Sociological Methods \& Research}, 53(3), 1071--1104. \href{https://doi.org/10.1177/00491241221099552}{doi:10.1177/00491241221099552}.
+\bibitem{hellgren2021} Hellgren, R., Malm, R. y Ansell, A. (2021). Performance of data-based models for early detection of damage in concrete dams. \emph{Structure and Infrastructure Engineering}, 17(2), 275--289. \href{https://doi.org/10.1080/15732479.2020.1737146}{doi:10.1080/15732479.2020.1737146}.
+\bibitem{hellgren2025} Hellgren, R., Malm, R. y Ansell, A. (2025). Data for: Performance of data-based models for early detection of damage in concrete dams (v2). Mendeley Data, CC BY 4.0. \href{https://doi.org/10.17632/fhf2n75spb.2}{doi:10.17632/fhf2n75spb.2}.
+\bibitem{hernan2020} Hernán, M. A. y Robins, J. M. (2020). \emph{Causal Inference: What If}. Boca Raton: Chapman \& Hall/CRC. \url{https://miguelhernan.org/whatifbook}.
+\bibitem{leger2007} Léger, P. y Leclerc, M. (2007). Hydrostatic, Temperature, Time-Displacement Model for Concrete Dams. \emph{Journal of Engineering Mechanics}, 133(3), 267--277. \href{https://doi.org/10.1061/(ASCE)0733-9399(2007)133:3(267)}{doi:10.1061/(ASCE)0733-9399(2007)133:3(267)}.
+\bibitem{lipsitch2010} Lipsitch, M., Tchetgen Tchetgen, E. y Cohen, T. (2010). Negative Controls. \emph{Epidemiology}, 21(3), 383--388. \href{https://doi.org/10.1097/EDE.0b013e3181d61eeb}{doi:10.1097/EDE.0b013e3181d61eeb}.
+\bibitem{loadaware} Santucho, E. \emph{loadaware-ae} (repositorio). \url{https://github.com/exequiel-santucho/loadaware-ae}.
+\bibitem{malm2021} Malm, R., Hellgren, R., Klun, M., Simon, A. y Salazar, F. (2021). \emph{Theme A: Behaviour prediction of a concrete arch dam}. 16th ICOLD International Benchmark Workshop on Numerical Analysis of Dams. \href{https://icold-bw2022.fgg.uni-lj.si/wp-content/uploads/2021/09/Therme_A_unified_published_version_2021-08-02.pdf}{PDF}.
+\bibitem{pearl2009} Pearl, J. (2009). \emph{Causality} (2.ª ed.). Cambridge University Press. \href{https://doi.org/10.1017/CBO9780511803161}{doi:10.1017/CBO9780511803161}.
+\bibitem{pearl2016} Pearl, J., Glymour, M. y Jewell, N. P. (2016). \emph{Causal Inference in Statistics: A Primer}. Wiley.
+\bibitem{runge2020} Runge, J. (2020). Discovering contemporaneous and lagged causal relations in autocorrelated nonlinear time series datasets. \emph{Proceedings of UAI}, PMLR 124, 1388--1397.
+\bibitem{runge2019} Runge, J., Nowack, P., Kretschmer, M., Flaxman, S. y Sejdinovic, D. (2019). Detecting and quantifying causal associations in large nonlinear time series datasets. \emph{Science Advances}, 5(11). \href{https://doi.org/10.1126/sciadv.aau4996}{doi:10.1126/sciadv.aau4996}.
+\bibitem{salazar2017} Salazar, F., Morán, R., Toledo, M. Á. y Oñate, E. (2017). Data-Based Models for the Prediction of Dam Behaviour. \emph{Archives of Computational Methods in Engineering}, 24(1), 1--21. \href{https://doi.org/10.1007/s11831-015-9157-9}{doi:10.1007/s11831-015-9157-9}.
+\bibitem{sharma2020} Sharma, A. y Kiciman, E. (2020). DoWhy: An End-to-End Library for Causal Inference. \href{https://arxiv.org/abs/2011.04216}{arXiv:2011.04216}.
+\bibitem{tatin2015} Tatin, M., Briffaut, M., Dufour, F., Simon, A. y Fabre, J.-P. (2015). Thermal displacements of concrete dams: Accounting for water temperature in statistical models. \emph{Engineering Structures}, 91, 26--39. \href{https://doi.org/10.1016/j.engstruct.2015.01.047}{doi:10.1016/j.engstruct.2015.01.047}.
+\bibitem{westreich2013} Westreich, D. y Greenland, S. (2013). The Table 2 Fallacy. \emph{American Journal of Epidemiology}, 177(4), 292--298. \href{https://doi.org/10.1093/aje/kws412}{doi:10.1093/aje/kws412}.
+\end{thebibliography}\endgroup
+\end{document}
