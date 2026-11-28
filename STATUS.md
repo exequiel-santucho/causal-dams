@@ -2,7 +2,7 @@
 
 ## Etapa
 
-Repo unificado: análisis con datos reales, guía PDF y la serie completa de módulos 01–08 (`series/`). La consulta de licencia está redactada fuera del repo y no se envió; el repo sigue privado.
+Repo unificado: análisis con datos reales, guía PDF y la serie completa de módulos 01–08 (`series/`). La consulta de licencia está redactada fuera del repo y no se envió; el repo es público desde el 2026-11-28.
 
 ## Próximo paso
 
@@ -13,7 +13,7 @@ El owner aprueba la serie completa (8 módulos y sus textos, fuera del repo), re
 1. Revisar PDF, README y `docs/decisiones.md`.
 2. Confirmar la licencia de los datos ICOLD con EDF o los organizadores del taller. Borrador listo y sin enviar, guardado fuera del repo.
 3. Comparar el CSV de Canari con el libro original `ThemeA_data_fmt03.xlsx`. Hecho: coinciden; la formulación cuenta la serie original (703/698) y el libro diario, 688/681. Ver `docs/verificacion_datos_icold.md`. El PDF ya lo dice.
-4. Pasar el repo de privado a público (decisión del owner).
+4. Pasar el repo de privado a público. Hecho el 2026-11-28, sin datos crudos.
 5. Serie `series/` completa: módulos 01–08 hechos.
 
 ## Pendientes del usuario
@@ -24,6 +24,7 @@ El owner aprueba la serie completa (8 módulos y sus textos, fuera del repo), re
 
 ## Bitácora
 
+- 2026-11-28: el owner aprobó la serie y el repo pasa a público, sin datos crudos. La consulta de licencia de ICOLD sigue sin enviar.
 - 2026-11-27: historial de git reemplazado por un único commit limpio (sin textos de difusión ni rutas locales en el historial); respaldo del historial anterior en un bundle local fuera del repo. Textos de los 8 posts (EN/ES) y notas de estudio terminados fuera del repo.
 - 2026-11-27: módulo 08 de la serie (`series/08-takeaways`): las siete conclusiones con enlace a cada módulo, checklist para aplicarlo a un instrumento propio y límites de toda la serie; `causal_workflow.py` corre el flujo completo en la presa de juguete (pregunta, DAG como lista de aristas con chequeo de puerta trasera, HST, AME con bootstrap por años, refutaciones, informe). Instantáneo 0,41 (IC 0,38–0,43; verdad 0,40) con ajuste {nivel 30 d, estación}; sostenido 0,81 (IC 0,79–0,84; verdad 0,80) con ajuste {estación}; con todos los sensores −0,24. Control negativo pasa, placebos 11/11 y 10/11, mitades solapadas. Figura del flujo, notebook ejecutado, test y README raíz como serie terminada.
 - 2026-11-27: módulo 07 de la serie (`series/07-causal-discovery-and-its-limits`): PCMCI+ (tigramite, ParCorr, lags 0–3, alfa 0,01) sobre una presa simulada semanal (T, h, piezómetro, péndulo), 20 semillas por escenario. Limpio: precisión 0,97 y recall 1,00; confusor oculto (temperatura interna): precisión 0,54; estacionalidad sin quitar: 0,72; registro corto (78 semanas): recall 0,85; regla de operación rígida: recall 0,56 (`h → d` aparece en 20 %). Fallback en numpy si falta tigramite. README con lo que dio PCMCI+ real en CB2 y CB3 leído de `results/results.json` (grafos inconsistentes: se presenta como advertencia). Notebook ejecutado, script, figuras y test.
